@@ -10,6 +10,8 @@ import {
 import { City } from '../../city/entities/city.entity';
 import { ResourceType } from './trade.entity';
 
+export { ResourceType };
+
 export enum MarketOrderType {
   BUY = 'buy',
   SELL = 'sell',

@@ -2,11 +2,24 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Building, BuildingType } from './entities/building.entity';
+import { City } from '../city/entities/city.entity';
 import { CityService } from '../city/city.service';
 import { CreateBuildingDto } from './dto/create-building.dto';
 
+// Building configuration type
+type BuildingConfig = {
+  baseCost: number;
+  baseIncome: number;
+  baseExpense: number;
+  energyConsumption: number;
+  populationCapacity: number;
+  incomeMultiplier: number;
+  expenseMultiplier: number;
+  energyProduction?: number;
+};
+
 // Building configuration
-const BUILDING_CONFIG = {
+const BUILDING_CONFIG: Record<BuildingType, BuildingConfig> = {
   [BuildingType.HOUSE]: {
     baseCost: 500,
     baseIncome: 0,

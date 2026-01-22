@@ -17,18 +17,51 @@ export class SimulationService {
   async startSimulation(): Promise<void> {
     const tickInterval = parseInt(process.env.SIMULATION_TICK_INTERVAL || '60000'); // 1 minute default
 
-    // Schedule recurring simulation tick
-    await this.simulationQueue.add(
-      'tick',
-      {},
-      {
-        repeat: {
-          every: tickInterval,
+    // Try to schedule recurring simulation tick with BullMQ
+    // If Redis is not available, this will fail and we'll use fallback
+    try {
+      // Add a timeout to prevent hanging
+      const addPromise = this.simulationQueue.add(
+        'tick',
+        {},
+        {
+          repeat: {
+            every: tickInterval,
+          },
         },
-      },
-    );
+      );
+      
+      // Wait with timeout
+      await Promise.race([
+        addPromise,
+        new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Queue connection timeout')), 2000)
+        ),
+      ]);
+      
+      console.log(`✅ Simulation started with ${tickInterval}ms interval (using BullMQ)`);
+    } catch (error: any) {
+      // Redis/BullMQ unavailable, use fallback simulation
+      // Suppress connection errors - they're already handled
+      if (!error?.message?.includes('timeout') && 
+          !error?.code?.includes('ECONNREFUSED')) {
+        console.warn('⚠️  Redis queue unavailable. Simulation will run without background jobs.');
+        console.warn('💡 To enable background simulation, start Redis: redis-server');
+      }
+      this.startFallbackSimulation();
+    }
+  }
 
-    console.log(`✅ Simulation started with ${tickInterval}ms interval`);
+  private startFallbackSimulation(): void {
+    const tickInterval = parseInt(process.env.SIMULATION_TICK_INTERVAL || '60000');
+    setInterval(async () => {
+      try {
+        await this.processSimulationTick();
+      } catch (error) {
+        console.error('Error in fallback simulation tick:', error);
+      }
+    }, tickInterval);
+    console.log(`✅ Fallback simulation started with ${tickInterval}ms interval`);
   }
 
   async processSimulationTick(): Promise<void> {
